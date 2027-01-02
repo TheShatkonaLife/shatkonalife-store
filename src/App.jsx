@@ -5,6 +5,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -121,7 +122,8 @@ export function useResolvedProfile(user) {
 
 function ExternalLoginRedirect() {
   useEffect(() => {
-    window.location.href = `${MAIN_APP_URL}/login`;
+    const returnTo = encodeURIComponent(window.location.href);
+    window.location.href = `${MAIN_APP_URL}/login?returnTo=${returnTo}`;
   }, []);
 
   return <div className="page-shell">Redirecting to login...</div>;
@@ -139,11 +141,14 @@ function ProtectedRoute({ user, initializing, children }) {
 }
 
 export function StoreRouter({ authTimedOut }) {
+  const { pathname } = useLocation();
   const { user, initializing } = useAuth();
   const { totalCartItems } = useCart();
   const { userProfile } = useResolvedProfile(user);
   const effectiveUser = user || auth.currentUser;
   const effectiveInitializing = initializing && !authTimedOut;
+
+  const isStorefront = pathname === '/' || pathname === '/store';
 
   const routeParams = useMemo(() => {
     return {
@@ -158,14 +163,17 @@ export function StoreRouter({ authTimedOut }) {
   }, [effectiveUser, userProfile]);
 
   return (
-    <>
+    <div style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column' }}>
       <header
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '16px 24px',
+          flexWrap: 'wrap',
+          gap: '12px',
+          padding: '14px clamp(12px, 3vw, 24px)',
           borderBottom: '1px solid #e5e7eb',
+          backgroundColor: '#fff',
         }}
       >
         <Link
@@ -174,7 +182,14 @@ export function StoreRouter({ authTimedOut }) {
         >
           Shatkona Life Store
         </Link>
-        <nav style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+        <nav
+          style={{
+            display: 'flex',
+            gap: '14px',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}
+        >
           <Link to="/cart">Cart ({totalCartItems})</Link>
           <Link to="/order-summary">Order Summary</Link>
           <Link to="/orders">Orders</Link>
@@ -184,7 +199,14 @@ export function StoreRouter({ authTimedOut }) {
         </nav>
       </header>
 
-      <main style={{ minHeight: '75vh', padding: '24px' }}>
+      <main
+        style={{
+          flex: 1,
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: isStorefront ? 0 : 'clamp(12px, 3vw, 24px)',
+        }}
+      >
         <Routes>
           <Route path="/" element={<StoreScreen {...routeParams} />} />
           <Route path="/store" element={<StoreScreen {...routeParams} />} />
@@ -242,17 +264,19 @@ export function StoreRouter({ authTimedOut }) {
         </Routes>
       </main>
 
-      <footer
-        style={{
-          padding: '16px 24px',
-          borderTop: '1px solid #e5e7eb',
-          textAlign: 'center',
-          fontSize: '14px',
-        }}
-      >
-        <Link to="/refund-policy">Refund &amp; Cancellation Policy</Link>
-      </footer>
-    </>
+      {!isStorefront && (
+        <footer
+          style={{
+            padding: '16px clamp(12px, 3vw, 24px)',
+            borderTop: '1px solid #e5e7eb',
+            textAlign: 'center',
+            fontSize: '14px',
+          }}
+        >
+          <Link to="/refund-policy">Refund &amp; Cancellation Policy</Link>
+        </footer>
+      )}
+    </div>
   );
 }
 
